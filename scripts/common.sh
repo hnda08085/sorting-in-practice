@@ -15,7 +15,7 @@ SYNTH_DISTS="uniform zipf sorted reverse nearly_sorted few_unique sqrt_dups narr
 TYPES="u32 u64 f64"
 REPS="${REPS:-5}"
 # tuned parameters (written by scripts/run_tune.sh)
-MSD_CUTOFF=64; LSD_BITS=8
+MSD_CUTOFF=128; LSD_BITS=11   # values chosen by run_tune.sh on the training set (see paper, Appendix A)
 [[ -f "$RES/tuned_params.sh" ]] && source "$RES/tuned_params.sh"
 TUNE_ARGS="--msd-cutoff $MSD_CUTOFF --lsd-bits $LSD_BITS"
 # SOSD datasets present on disk (type:file)
