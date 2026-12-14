@@ -1,0 +1,13 @@
+algo,type,dist,n,extra_kb
+std_sort,u32,uniform,16777216,0
+pdqsort,u32,uniform,16777216,0
+ips4o,u32,uniform,16777216,768
+quicksort,u32,uniform,16777216,0
+lsd_radix,u32,uniform,16777216,65664
+msd_radix,u32,uniform,16777216,0
+std_sort,u64,uniform,16777216,0
+pdqsort,u64,uniform,16777216,0
+ips4o,u64,uniform,16777216,816
+quicksort,u64,uniform,16777216,0
+lsd_radix,u64,uniform,16777216,131200
+msd_radix,u64,uniform,16777216,0
