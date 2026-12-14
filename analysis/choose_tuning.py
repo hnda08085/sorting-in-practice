@@ -1,7 +1,7 @@
 """Pick tuned parameters from the TRAINING-set results (results/tune.csv).
 
 Criterion: smallest geometric mean (over training instances) of the median
-time per key. Prints shell assignments for results/tuned.env.
+time per key. Prints shell assignments for results/tuned_params.sh.
 """
 import sys
 
