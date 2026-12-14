@@ -1,0 +1,16 @@
+\begin{abstract}
+On modern processors branch mispredictions, caches and input structure, not asymptotic cost,
+decide which sort is fastest. We ask: \emph{on one core, for
+which key types and input distributions do radix sort, pdqsort and \ipso beat \stdsort, by how
+much, and which hardware effect explains each result?} We compare \stdsort, pdqsort and
+sequential \ipso with our own textbook quicksort, LSD radix sort and in-place MSD radix sort,
+tuned on a separate training set, on 28 held-out instances of $2^{24}$ keys (24 synthetic
+inputs and 4 real SOSD key sets) and on sizes from $2^{10}$ to $2^{24}$, using
+Wilcoxon signed-rank tests, ablations and Cachegrind event counts. \ipso is fastest on 18 of 28
+instances and $3.7\times$ faster than \stdsort on average ($p<10^{-5}$); pdqsort is $3.1\times$
+faster. Branch mispredictions explain most of this: branchless partitioning cuts them from 8.7
+to 2.4 per key, and removing it makes pdqsort $1.9\times$ slower. LSD radix sort wins only on random-order
+32-bit keys and real keys with constant high bits (up to $1.5\times$ faster than \ipso) and is
+$7.8\times$ slower than \stdsort on presorted inputs, because power-of-two bucket offsets make its write streams
+collide in the cache; changing $n$ by 1.3\% makes it $6.9\times$ faster.
+\end{abstract}

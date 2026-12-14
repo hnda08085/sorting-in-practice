@@ -1,0 +1,19 @@
+\section{Tuning results on the training set}
+\label{app:tuning}
+
+\begin{table}[h]
+\centering\small
+\caption{Training set (seed 1001, $n=2^{22}$): median time per key (ns) for the tuned parameters. The bold value (smallest geometric mean) was fixed for all held-out experiments.}
+\label{tab:tuning}
+\resizebox{\textwidth}{!}{\input{tables/tuning.tex}}
+\end{table}
+
+\section{Simulated hardware events}
+\label{app:cachegrind}
+
+\begin{table}[h]
+\centering\small
+\caption{Cachegrind events per key, u64, $n=2^{20}$ (input generation subtracted). Simulated L1-D: 48\,KiB, 12-way; last level: 2\,MiB, 16-way; 64-byte lines. ``LL miss'' counts misses of the 2\,MiB level.}
+\label{tab:cachegrind}
+\input{tables/cachegrind.tex}
+\end{table}

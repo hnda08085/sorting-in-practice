@@ -1,0 +1,521 @@
+\section{Introduction}
+\label{sec:intro}
+
+Sorting is one of the most frequently executed operations in databases and data pipelines. The textbook answer to ``which sort should I use?'' is a statement about
+asymptotic cost: comparison sorts need $\Theta(n\log n)$ comparisons, while radix sort runs
+in $O(n\cdot w/b)$ time for $w$-bit keys and $b$-bit digits~\cite{knuth3}. On a real machine
+this answer is incomplete. A mispredicted branch costs 10--20 cycles, a cache miss to main
+memory hundreds, and the input itself may be partly sorted or full of duplicates. Algorithm
+engineering has therefore produced sorters that look the same on paper as quicksort but
+behave very differently in practice: pdqsort~\cite{peters2021}, which adapts to patterns and
+partitions without branches in the style of BlockQuicksort~\cite{edelkamp2019}, and
+\ipso~\cite{axtmann2017,axtmann2022}, an in-place samplesort with a branchless decision tree.
+The C++ standard library still ships introsort~\cite{musser1997} as \stdsort.
+
+\textbf{Research question.} \emph{On a single core, across input distributions and key
+types, when do LSD/MSD radix sort, pdqsort and \ipso beat \stdsort, by how much, and is each
+win or loss explained by instruction counts, branch mispredictions or cache misses?}
+
+We test three hypotheses, formulated before the experiments:
+\textbf{H1}: pdqsort and \ipso beat \stdsort on random inputs mainly because they avoid branch
+mispredictions, not because they execute fewer instructions.
+\textbf{H2}: LSD radix sort beats all comparison sorts on random 32-bit keys, but its advantage
+shrinks or reverses for 64-bit keys, because the number of passes grows with the key width.
+\textbf{H3}: presorted and duplicate-heavy inputs favour the adaptive comparison sorts over
+radix sort, whose cost does not depend on the order of the input.
+
+\textbf{Contributions.}
+\begin{itemize}
+\item A controlled single-core comparison of six sorters (three library implementations, three
+  of our own) on 28 held-out instances of $2^{24}$ keys, four of them real SOSD key sets, and on sizes $2^{10}$ to $2^{24}$, with
+  tuning on a separate training set, interleaved repetitions and Wilcoxon signed-rank tests
+  with Holm correction (\cref{sec:results}).
+\item An explanation of the results with simulated event counts and nine ablations: branch
+  mispredictions, not instruction counts, separate \stdsort from pdqsort and
+  \ipso; disabling branchless partitioning alone makes pdqsort $1.9\times$ slower
+  (\cref{sec:analysis}).
+\item A concrete radix-sort pathology: on sorted inputs whose size is a power of two, all
+  bucket write pointers of LSD radix sort are a multiple of 4\,KiB apart and collide in the
+  same cache sets. A targeted experiment shows a $6.9\times$ slowdown that disappears when $n$
+  changes by 1.3\% (\cref{sec:aliasing}). The same effect also misled our own tuning, a
+  cautionary example for training-set design.
+\item A public, one-command reproducible repository with all code, raw measurements and
+  generators.
+\end{itemize}
+
+\section{Related work}
+\label{sec:related}
+
+\textbf{Engineering quicksort.} Hoare's quicksort~\cite{hoare1962} became practical through
+careful engineering: Sedgewick~\cite{sedgewick1978} introduced median-of-three pivots, small-subarray
+cut-offs and logarithmic stack depth, and Bentley and McIlroy~\cite{bentley1993} added
+ninther pivots and three-way partitioning for duplicates. Musser's introsort~\cite{musser1997}
+adds a heapsort fallback that guarantees $O(n\log n)$ worst-case time and is the basis of
+\stdsort in libstdc++. Our textbook quicksort follows Sedgewick's recipe and serves as the
+``textbook baseline'' the course requires; the difference between it and \stdsort isolates
+what introsort adds.
+
+\textbf{Branch mispredictions.} Kaligosi and Sanders~\cite{kaligosi2006} showed that on
+pipelined processors a skewed pivot can make quicksort \emph{faster}, because the partition
+branch becomes predictable. Sanders and Winkel~\cite{sanders2004} removed the data-dependent
+branches from samplesort with a branchless search tree (super scalar samplesort), and Edelkamp
+and Wei\ss~\cite{edelkamp2019} did the same for quicksort partitioning with BlockQuicksort.
+pdqsort~\cite{peters2021} combines BlockQuicksort-style partitioning with pattern detection
+(already sorted runs, many equal keys) and introsort's worst-case guarantee. These papers report
+speed-ups on random keys on their own machines; we measure on one machine how much of the
+speed-up comes from branches by switching branchless partitioning off inside the same code
+(\cref{sec:ablation}).
+
+\textbf{Cache-efficient and in-place distribution sorting.} LaMarca and
+Ladner~\cite{lamarca1999} showed that cache misses can outweigh instruction counts for
+sorting. \ipso~\cite{axtmann2017,axtmann2022} makes samplesort in-place and cache-efficient with
+block-wise data movement, and adds ``equal buckets'' for duplicate keys; its authors report
+sequential speed-ups of 1.19--1.23 over BlockQuicksort on large random inputs. Vectorized
+quicksort (vqsort) speeds up \ipso further with SIMD instructions~\cite{blacher2022}. Our study
+uses unmodified, non-vectorized library code, so that all competitors are compiled with the
+same compiler and flags.
+
+\textbf{Radix sort on modern hardware.} McIlroy, Bostic and McIlroy~\cite{mcilroy1993}
+engineered in-place MSD radix sort (American flag sort), which we implement. Rahman and
+Raman~\cite{rahman2001} adapted radix sort to caches and TLBs; Polychroniou and
+Ross~\cite{polychroniou2014} studied partitioning across the memory hierarchy, including
+software write-combining buffers for LSD radix sort; PARADIS~\cite{cho2015} and
+RegionsSort~\cite{obeya2019} parallelize in-place radix sort. These works optimize radix sort
+for random keys; we instead ask \emph{on which inputs} a straightforward, well-engineered radix
+sort loses, and why. The power-of-two alignment effect we report is closely related to the
+cache-conflict problems that write-combining buffers address~\cite{polychroniou2014}, but we
+show it is triggered by \emph{presorted} inputs, a case rarely benchmarked for radix sort.
+
+\textbf{Benchmarks and methodology.} The SOSD benchmark~\cite{kipf2019,marcus2020} provides
+real 32- and 64-bit key sets (Amazon book ranks, Facebook user ids, OpenStreetMap cell ids,
+Wikipedia timestamps), and learned sorting~\cite{kristo2020} was evaluated on such
+distributions. We follow the experimental methodology of McGeoch~\cite{mcgeoch2012}, compare
+algorithms with performance profiles~\cite{dolan2002} and Wilcoxon signed-rank
+tests~\cite{wilcoxon1945} with Holm's correction~\cite{holm1979}, and use Cachegrind
+(Valgrind)~\cite{nethercote2007} for event counts.
+
+\textbf{How this study differs.} Earlier papers present a new algorithm and show where it
+wins. We present no new sorter; we compare existing ones under one protocol (same compiler,
+flags, machine, tuning effort), include presorted and duplicate-heavy inputs for radix sorts,
+separate tuning from evaluation instances, and test every claim for significance.
+
+\section{Algorithms and implementation}
+\label{sec:algorithms}
+
+All six competitors sort arrays of \texttt{uint32\_t}, \texttt{uint64\_t} or \texttt{double}
+in place (from the caller's point of view) in ascending order. \Cref{tab:algos} summarizes their
+costs.
+
+\begin{table}[t]
+\centering\small
+\caption{Competitors. $w$: key width in bits, $b$: digit width. $^\ast$: our implementation.}
+\label{tab:algos}
+\resizebox{\textwidth}{!}{\begin{tabular}{lllll}
+\toprule
+algorithm & time (worst / expected) & extra space & adaptive to & source \\
+\midrule
+\stdsort (introsort) & $O(n\log n)$ & $O(\log n)$ & -- & libstdc++ 13.3 \\
+pdqsort & $O(n\log n)$ & $O(\log n)$ & runs, duplicates & \cite{peters2021}, commit \texttt{b1ef26a} \\
+\ipso (sequential) & $O(n\log n)$ w.h.p. & $O(k\,b_{\text{blk}})$ & duplicates, sorted & \cite{axtmann2022}, commit \texttt{1ceaeda} \\
+Quicksort$^\ast$ & $O(n^2)$ / $O(n\log n)$ & $O(\log n)$ & -- & Sedgewick~\cite{sedgewick1978} \\
+LSD radix$^\ast$ & $O(n\lceil w/b\rceil + 2^b)$ & $n$ keys & constant digits & \cite{knuth3} \\
+MSD radix$^\ast$ (in-place) & $O(n\lceil w/8\rceil)$ & $O(256\,w/8)$ & constant digits & \cite{mcilroy1993} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{Library baselines.} \stdsort is libstdc++'s introsort (median-of-three quicksort,
+heapsort fallback at depth $2\log_2 n$, final insertion sort over 16-element blocks). pdqsort is
+called through its standard interface, which selects branchless block partitioning for
+arithmetic keys and the default comparator. \ipso is the sequential version from the
+authors' repository with its default configuration (256 buckets, 2\,KiB blocks, equal
+buckets enabled). Both libraries are vendored unmodified.
+
+\textbf{Textbook quicksort$^\ast$.} Median-of-three pivot, Hoare partitioning that stops on
+keys equal to the pivot (so that many duplicates still give balanced splits), insertion sort
+for subarrays of at most 16 keys, recursion on the smaller part and iteration on the larger
+one (stack depth $O(\log n)$). It has no worst-case fallback and no branch-avoidance tricks.
+
+\textbf{LSD radix sort$^\ast$.} Keys are mapped to unsigned integers with the same order
+(doubles: flip all bits of negative values and the sign bit of non-negative ones), so all key
+types share one code path. The sort makes $\lceil w/b\rceil$ stable counting passes,
+alternating between the input and one scratch array of $n$ keys allocated inside the call.
+Three engineering choices are switchable for the ablation: (i) the histograms of
+\emph{all} digits are computed in one read of the input instead of one read per pass;
+(ii) a pass whose digit is the same for every key is skipped (frequent for small integers and
+timestamps); (iii) the digit width $b\in\{8,11,16\}$ is a template parameter, tuned on the
+training set (\cref{sec:setup}).
+
+\textbf{MSD radix sort$^\ast$.} In-place American flag sort~\cite{mcilroy1993} on 8-bit digits
+from the most significant end: one counting pass per bucket, then a cycle-leader permutation
+that moves every key directly to its bucket, then recursion into each bucket. Buckets of at
+most $c$ keys are finished with insertion sort ($c$ tuned); if all keys of a bucket share the
+next digit, that digit is skipped without moving any key.
+
+\textbf{Correctness.} Before any timing, every algorithm and every ablation variant was
+compared with \stdsort (exact equality of the output arrays) on all eight distributions and
+all three key types, for 22 sizes from 2 to 300\,000 (including all sizes around the
+insertion-sort and radix cut-offs), two seeds, three tuning settings, and on all-equal,
+organ-pipe, extreme-value and mixed-sign floating-point inputs: 70\,356 checks, compiled with
+AddressSanitizer and UndefinedBehaviorSanitizer, with no failure. The benchmark driver checks
+the output of each algorithm again on every instance before timing it. The tests found one
+problem in a configuration we had planned as an ablation: \ipso with equal buckets disabled
+does not terminate on inputs with 16 distinct keys (stack overflow), so that variant was
+dropped; equal buckets are required for correctness, not only for speed.
+
+\section{Experimental setup}
+\label{sec:setup}
+
+\textbf{Instances.} Our generators use their own xoshiro256** and splitmix64 code with fixed
+seeds, so instances are bit-identical across compilers (the distributions in \texttt{<random>}
+are implementation-defined). The eight distributions are: \emph{uniform} random keys over the
+full key range (doubles: uniform in $[0,1)$); \emph{zipf}: Zipf ranks with $\theta=0.99$ over
+$n$ ranks, generated as in YCSB~\cite{gray1994} and hashed to keys (skewed, many repeats);
+\emph{sorted} ($0,1,\dots,n-1$); \emph{reverse}; \emph{nearly sorted}: sorted with $n/200$
+random swaps (about 1\% of keys displaced); \emph{16 distinct} random values;
+\emph{$\sqrt n$ distinct} random values; \emph{narrow}: uniform integers below $2^{16}$.
+Each distribution is generated for all three key types, giving 24 instances. The four real
+instances are the SOSD key sets~\cite{marcus2020} \emph{books} (Amazon sales ranks, u32),
+\emph{fb} (Facebook user ids), \emph{osm} (OpenStreetMap cell ids) and \emph{wiki} (Wikipedia
+edit timestamps, all u64), 200 million sorted keys each, downloaded and checked against their
+published MD5 sums. An input of $n$ keys is a uniform random sample drawn with a fixed seed,
+which keeps the real key distribution and yields an unsorted array. For \emph{books} and
+\emph{osm} we could not move the full files to the measurement machine in time and sampled from
+a systematic subsample of $2^{25}$ keys (every $\approx 6$th key, \texttt{scripts/subsample\_sosd.py});
+\emph{fb} and \emph{wiki} use the full files.
+
+\textbf{Tuning protocol.} Parameters were tuned \emph{only} on a training set: seed 1001,
+$n=2^{22}$, \{uniform, zipf, nearly sorted\} $\times$ \{u32, u64\}. The variant with the smallest
+geometric mean time was chosen: MSD cut-off $c=128$ (from 16, 32, 64, 128, 256) and LSD digit
+width $b=11$ (from 8, 11, 16); the full table is in \cref{app:tuning}. All other experiments use
+held-out instances (seed 42; other distributions; other sizes). The library baselines were
+used with their default parameters, which were tuned by their authors on many machines; we
+gave our own algorithms the same kind of tuning but no more.
+
+\textbf{Measurement.} For each instance the input is generated once. Each algorithm then
+runs once untimed (warm-up and correctness check) followed by 5 timed repetitions; in each
+repetition the order of the algorithms is shuffled with a fixed seed, so that slow drifts of
+the machine affect all algorithms alike. Each measurement copies the input into a work array
+(not timed) and times only the sort call with \texttt{std::chrono::steady\_clock}; allocation
+inside the call (LSD radix's scratch array, \ipso's buffers) is part of the measured time. For
+small $n$ a measurement sorts fresh copies repeatedly until it lasts at least 20\,ms and reports
+the time per sort. We report the median time per key and the interquartile range (IQR). The
+benchmark process is pinned to one core with \texttt{taskset}.
+
+\textbf{Measures.} (1) Time per key. (2) Extra memory: peak resident-set growth during one
+sort of $2^{24}$ keys, in a fresh process. (3) Instructions, conditional branches, branch
+mispredictions and data-cache misses per key from Cachegrind~\cite{nethercote2007} at
+$n=2^{20}$, after subtracting a run that only generates and copies the input. Cachegrind
+simulates a 48\,KiB 12-way L1 data cache, a 2\,MiB 16-way last level (the size of our L2) and a
+simple branch predictor; hardware counters (\texttt{perf}) were not available in our virtual
+machine. Valgrind cannot decode AVX-512, so this one measurement uses the same source compiled
+with \texttt{-march=x86-64-v3}.
+
+\textbf{Statistics.} Algorithms are compared across instances with the two-sided Wilcoxon
+signed-rank test on per-instance medians, with Holm's correction over the ten planned
+comparisons. Per-instance winners are tested against the runner-up with a two-sided
+Mann--Whitney U test over the repetitions ($\dagger$ in \cref{tab:main} means $p<0.05$).
+We only claim a difference when it is significant.
+
+\textbf{Machine and software.} Intel Xeon processor at 2.30\,GHz (virtual machine, 2 vCPUs,
+48\,KiB L1-D and 2\,MiB L2 per core, 7.7\,GiB RAM), Ubuntu 24.04.5, Linux 6.18, g++ 13.3.0
+with \texttt{-std=c++17 -O3 -march=native -DNDEBUG} for every competitor, Valgrind 3.22,
+Python 3.13 with SciPy 1.18 for the statistics.
+
+\section{Results}
+\label{sec:results}
+
+\begin{table}[t]
+\centering\small
+\caption{Main results: median time per key in ns over 5 runs, $n=2^{24}$, held-out instances
+(SOSD: real key sets). Best per row in bold; $\dagger$: the winner is significantly faster than
+the runner-up (Mann--Whitney, $p<0.05$). The median relative IQR over all cells is 10\%.
+$^\ast$: our implementations.}
+\label{tab:main}
+\input{tables/main_table.tex}
+\end{table}
+
+\Cref{tab:main} gives the main results and \cref{fig:heatmap} the speed-up of every algorithm
+over \stdsort. \Cref{tab:wilcoxon,tab:subgroups} test the differences.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/speedup_heatmap.pdf}
+\caption{Speed-up over \stdsort per instance ($n=2^{24}$). Blue: faster than \stdsort, red: slower.}
+\label{fig:heatmap}
+\end{figure}
+
+\textbf{Overall ranking.} \ipso is the fastest algorithm on 18 of the 28 instances
+(13 of the 28 winners are significantly faster than their runner-up with only five repetitions), is within
+25\% of the best time on 79\% of them (\cref{fig:profile}) and has the smallest geometric mean
+(10.4\,ns per key). pdqsort follows closely (12.2\,ns; within 25\% of the best on 54\% of the
+instances). Both are significantly faster than \stdsort (geometric mean speed-ups $3.7\times$
+and $3.1\times$, Holm-corrected $p<10^{-5}$; \cref{tab:wilcoxon}). Over all 28 instances the
+difference between \ipso and pdqsort is not significant after correction ($p=0.06$); on the 19
+random-order instances \ipso is $1.14\times$ faster ($p<0.001$, uncorrected; \cref{tab:subgroups}). This agrees
+with the 1.19--1.23 sequential advantage over BlockQuicksort that the \ipso authors
+report~\cite{axtmann2017}, as pdqsort partitions in the BlockQuicksort style. Our textbook
+quicksort is 9\% slower than \stdsort on random inputs and 14\% faster on presorted ones; the
+heapsort fallback and the extra checks of introsort cost little but bring no speed.
+
+\textbf{Radix sorts are input-dependent.} LSD radix sort wins 6 instances: random-order 32-bit
+keys (uniform, zipf, narrow), 64-bit narrow keys, and two real key sets, SOSD \emph{books}
+(17.8 vs.\ 27.1\,ns for \ipso) and \emph{wiki} (23.6 vs.\ 32.4\,ns). Wikipedia timestamps share
+their high-order bits, so trivial passes are skipped and the 64-bit keys cost little more than
+32-bit ones; on \emph{fb} and \emph{osm}, whose keys use the full 64-bit range, \ipso wins.
+On the 19 random-order instances LSD radix sort is $2.6\times$ faster than \stdsort, but still
+$1.36\times$ slower than \ipso on average (\cref{tab:subgroups}). On the nine presorted instances
+it is the slowest algorithm by far: $7.8\times$ slower than \stdsort and about $30\times$ slower
+than \ipso. Across all instances it is therefore \emph{not} significantly different from \stdsort
+($p=1.0$), which shows why a single average hides the real answer. MSD radix sort beats
+\stdsort on random-order inputs ($1.45\times$, $p<0.001$) but never beats \ipso (0 wins in 28).
+
+\begin{table}[t]
+\centering\small
+\caption{Wilcoxon signed-rank tests over the 28 held-out instances. Speed-up: geometric mean
+of time($B$)/time($A$); n.s.: not significant at 0.05 after Holm correction.}
+\label{tab:wilcoxon}
+\input{tables/wilcoxon.tex}
+\end{table}
+
+\begin{table}[t]
+\centering\small
+\caption{The same tests split by input order (uncorrected Wilcoxon $p$-values). Random order:
+uniform, zipf, 16 distinct, $\sqrt n$ distinct, narrow, the four SOSD sets; presorted: sorted, reverse, nearly sorted.}
+\label{tab:subgroups}
+\input{tables/subgroups.tex}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{minipage}{0.49\textwidth}
+\includegraphics[width=\textwidth]{figures/perf_profile.pdf}
+\caption{Performance profile~\cite{dolan2002} over the 28 instances: fraction of instances on
+which an algorithm is within a factor $\tau$ of the best.}
+\label{fig:profile}
+\end{minipage}\hfill
+\begin{minipage}{0.49\textwidth}
+\includegraphics[width=\textwidth]{figures/loglog.pdf}
+\caption{Total time vs.\ $n$ (log--log), u64 uniform, with $n$ and $n\log n$ reference lines.}
+\label{fig:loglog}
+\end{minipage}
+\end{figure}
+
+\subsection{Scaling and the link to theory}
+\label{sec:scaling}
+
+\Cref{fig:loglog,fig:scaling} and \cref{tab:scaling} show how the cost grows from $2^{10}$ to
+$2^{24}$ keys. For $T(n)=c\,n\log_2 n$ the slope of $\log T$ against $\log n$ between $2^{14}$
+and $2^{24}$ is $1+\log_2(24/14)/10\approx 1.08$; the fitted exponents of the four comparison
+sorts are 1.081--1.088, and the time of \stdsort per $n\log_2 n$ stays almost constant (3.64 at
+$2^{14}$, 3.55\,ns at $2^{24}$). These algorithms behave as the theory predicts and are not
+memory-bound: each partitioning level streams through the array, which the hardware prefetcher
+handles well.
+
+LSD radix sort should have constant time per key. Instead its fitted exponent is 1.23 and its
+time per key grows $3\times$, from 17.2\,ns at $n=2^{10}$ to 51.9\,ns at $2^{24}$ (u64). The model
+ignores the memory system. While the array and the scratch array fit in the 2\,MiB L2 cache it
+is by far the fastest algorithm, 3.6--5.0\,ns per u32 key for $2^{12}\le n\le 2^{16}$
+(\cref{fig:scaling}), $4$--$5\times$ faster than pdqsort and \ipso. Beyond that, each scatter
+pass writes to $2^{11}$ streams, more than the L1 cache and the TLB can hold, and most keys cost
+a cache miss. Two further costs are not in the model: allocating and page-faulting the scratch
+array inside the call costs time at $n=2^{24}$ (a variant with a pre-allocated buffer needs 17.0
+instead of 20.7\,ns per key on u32 uniform, 41.3 instead of 48.2 on u64; 3.2--6.9\,ns per key over
+four inputs), and the cache-set conflicts of \cref{sec:aliasing}. MSD radix sort has the same
+shape for the same reasons. \ipso has the opposite anomaly at small sizes: 51.9\,ns per key at
+$n=2^{10}$, $2.4\times$ slower than pdqsort, because every call sets up its sampling and buffer
+structures, a fixed cost that only pays off for large inputs.
+
+\textbf{A benchmarking pitfall at small sizes.} Our first scaling run sorted the \emph{same}
+small array in every repetition of a measurement. \Cref{tab:memorization} compares it with the
+final protocol, which cycles through up to $2^{22}/n$ different inputs. With a repeated input
+\stdsort appears $4.8\times$ faster at $n=2^{10}$ (7.7 vs.\ 37.0\,ns per key) and our quicksort
+$5.2\times$; the effect vanishes by $n=2^{16}$. The branch predictor has learned the outcome of
+every comparison of the repeated input, which is only possible for short branch histories;
+algorithms with fewer data-dependent branches are affected much less (\ipso $1.3\times$, LSD radix sort $1.5\times$). Any small-$n$ benchmark that
+re-sorts one input therefore overstates the speed of branchy sorts.
+
+\begin{table}[t]
+\centering\small
+\caption{u64 uniform, median ns per key: the same input sorted repeatedly (``same'') vs.\ a pool
+of distinct inputs (``distinct'', used for all reported results).}
+\label{tab:memorization}
+\input{tables/memorization.tex}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/scaling.pdf}
+\caption{Time per key vs.\ $n$ (median, IQR as error bars). Both axes logarithmic.}
+\label{fig:scaling}
+\end{figure}
+
+\begin{table}[t]
+\centering\small
+\caption{Scaling on u64 uniform: least-squares exponent of total time vs.\ $n$ for $n\ge
+2^{14}$ (1 for linear time; about 1.08 for $n\log n$ in this range) and normalized costs.}
+\label{tab:scaling}
+\input{tables/scaling_fit.tex}
+\end{table}
+
+\subsection{Ablation}
+\label{sec:ablation}
+
+\Cref{tab:ablation} changes one component at a time on the 20 held-out instances with
+$n=2^{22}$ (16 synthetic u32/u64 instances and the 4 SOSD sets); \cref{fig:ablation} shows the u64 instances.
+
+\begin{table}[t]
+\centering\small
+\caption{Ablation: time(variant)/time(full algorithm) over 20 held-out instances ($n=2^{22}$,
+u32 and u64 incl.\ SOSD). Values above 1 mean the removed component helps. $p$: Wilcoxon, Holm-corrected.}
+\label{tab:ablation}
+\input{tables/ablation.tex}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/ablation.pdf}
+\caption{Per-instance ablation results for u64 keys, $n=2^{22}$ (log scale).}
+\label{fig:ablation}
+\end{figure}
+
+\textbf{Branchless partitioning is the largest single effect.} Forcing pdqsort to use its
+ordinary (branchy) partitioning makes it $1.91\times$ slower on average and up to $3.99\times$
+slower ($\sqrt n$ distinct, u32). The only instances where the branchy version is faster are
+presorted ones (down to $0.61\times$ on nearly sorted u64), where the branches are predictable
+and the branchless code does extra work. This is exactly the trade-off described by Kaligosi
+and Sanders~\cite{kaligosi2006}.
+
+\textbf{Radix-sort components.} Computing all histograms in one pass saves 25\% ($p=0.005$).
+Skipping trivial digits helps MSD radix sort by 12\% ($p<0.001$), most on narrow keys
+($1.32\times$), but has no significant effect on LSD radix sort, because only the narrow and
+the presorted inputs have constant digits and the latter are dominated by the effect of
+\cref{sec:aliasing}. The insertion-sort cut-off makes our quicksort 16\% faster ($p<0.001$),
+but its effect on MSD radix sort is not significant after correction (up to $3.1\times$ on SOSD
+books, but faster without it on some presorted inputs). Median-of-three pivots \emph{slow down}
+our quicksort by 5\% ($p=0.002$) on these inputs: none of them is adversarial for the middle element, so the
+extra comparisons and swaps are pure cost.
+
+\textbf{The tuned digit width was wrong.} The held-out results contradict our tuning: 16-bit
+digits are $1.33\times$ faster than the tuned 11-bit digits ($0.75\times$, $p=0.013$), and 8-bit
+digits are not significantly different. The reason is that one of the six training instances,
+\emph{nearly sorted}, is affected by the alignment effect of \cref{sec:aliasing}, which
+dominated the geometric mean (\cref{tab:tuning}). We keep the tuned value in all tables, as the
+protocol requires, and report this as a lesson: a tuning set must cover the structural cases,
+or it will optimize for an artefact.
+
+\section{Analysis: why algorithms win or lose}
+\label{sec:analysis}
+
+\textbf{Branch mispredictions explain the gap to \stdsort (H1 supported).} On u64 uniform keys
+(\cref{tab:cachegrind} in the appendix) \stdsort executes 137 instructions per key and
+pdqsort 193, \emph{more} instructions, yet pdqsort is $2.8\times$ faster. The difference is
+in the mispredictions: 8.8 per key for \stdsort, 2.4 for pdqsort and 1.4 for \ipso. The branchy
+pdqsort variant has \stdsort's misprediction count (8.7) and also its speed. At 15--20 cycles
+per misprediction, 6.4 extra mispredictions per key cost about 100--130 cycles, i.e.\
+40--55\,ns at 2.3\,GHz, close to the measured difference of 55\,ns per key. L1 misses are similar for all
+comparison sorts (1.1--1.4 per key). Across all 30 (algorithm, input) pairs for u64 of the Cachegrind
+runs the measured time correlates better with mispredictions (Spearman $\rho=0.52$) than
+with instructions ($\rho=0.40$) or L1 misses ($\rho=0.27$).
+
+\textbf{Radix sort trades branches for cache misses (H2 partly supported).} LSD radix sort
+executes the fewest instructions per key among the fast algorithms (91) and almost no
+mispredictions, but it has 8.2 L1 misses and 1.6 last-level misses per key: every scatter
+writes to a random one of $2^{11}$ buckets. For 32-bit keys it needs three passes and wins; for
+64-bit keys and doubles it needs six passes, and its time per key more than doubles (u32
+uniform 23.2\,ns, u64 51.9\,ns), while the comparison sorts barely notice the key width
+(\ipso 28.8 vs.\ 34.4\,ns). The geometric-mean advantage of \ipso over LSD radix sort is
+$3.3\times$ on u32 instances and $4.0\times$ on u64 instances (including SOSD). H2 holds for uniform, zipf and
+narrow keys; it fails for duplicate-heavy 32-bit inputs, where \ipso's equal buckets win
+(16 distinct u32: \ipso 4.9 vs.\ LSD 11.4\,ns).
+
+\textbf{Adaptive sorts exploit presorted inputs; radix sort cannot (H3 supported).}
+On sorted and reverse inputs \ipso and pdqsort detect the pattern in one linear scan
+(0.9--3.6\,ns per key), $4$--$16\times$ faster than \stdsort. A small amount of disorder is a
+different story: on \emph{nearly sorted} input pdqsort's run detection no longer fires and
+\ipso is \emph{slower} than both \stdsort and our quicksort (22.5 vs.\ 16.8 and 12.5\,ns on
+u32). Here our textbook quicksort is the fastest algorithm on u32 and f64 (though not
+significantly faster than pdqsort): with median-of-three on nearly sorted data the pivot is
+almost the true median and its branches are almost perfectly predictable (0.36 mispredictions per key in
+\cref{tab:cachegrind}) and it moves few keys, while \ipso pays for its full sampling and
+classification machinery.
+
+\subsection{Concrete case: why LSD radix sort collapses on sorted input}
+\label{sec:aliasing}
+
+On sorted u32 keys LSD radix sort needs 140\,ns per key, $6\times$ more than on uniform keys,
+although it executes exactly the same instructions; its cost does not depend on key order.
+The cause is the memory addresses. With keys $0,\dots,n-1$ and $n=2^{24}$, every bucket of
+the low digit receives exactly $n/2^b$ keys, so the $2^b$ write pointers start
+$n/2^b\cdot 4$ bytes apart, a multiple of 4\,KiB for 8- and 11-bit digits. Consecutive keys go to consecutive buckets,
+so the scatter loop writes in lock-step to $2^b$ addresses that all map to the same L1 set
+(12 ways) and the same L2 sets: every write evicts the line another pointer needs next.
+Cachegrind, whose 2\,MiB last level we configure like our L2, shows the conflict: on nearly
+sorted u64 input LSD radix sort has 1.97 last-level write misses per key against 0.76 on uniform
+input, although its L1 misses are \emph{lower} (2.4 vs.\ 8.2 per key). Real processors add
+effects Cachegrind does not model, such as 4\,KiB aliasing between loads and pending stores
+and TLB misses, so the measured slowdown is larger than the simulated one.
+
+\Cref{tab:aliasing} tests this explanation directly. Changing $n$ slightly breaks the alignment
+and leaves everything else unchanged: with 8-bit digits, $n=2^{24}+222\,784$ (1.3\% more keys)
+sorts in 22.4 instead of 154.6\,ns per key, $6.9\times$ faster, about the speed of uniform
+input. Uniform input is not affected by $n$, and \ipso is not affected at all. The other digit widths respond
+differently: 11-bit digits drop from 115 to 64\,ns once the bucket offsets are no longer aligned,
+while 16-bit digits stay slow at every tested size (with $2^{16}$ buckets the write streams exceed
+the TLB reach regardless of alignment). The harm therefore depends on $n$, $b$ and the input in a
+way no single tuned $b$ captures, which explains why our tuning went wrong. A production radix sort would avoid the effect with write-combining
+buffers~\cite{polychroniou2014} or padded bucket offsets; we left our implementation plain so
+that the effect remains visible.
+
+\begin{table}[t]
+\centering\small
+\caption{Targeted experiment: LSD radix sort on u32 keys for $n$ near $2^{24}$ (median ns per
+key, 5 runs). Only the alignment of the bucket offsets changes.}
+\label{tab:aliasing}
+\input{tables/aliasing.tex}
+\end{table}
+
+\textbf{A further case: duplicates.} With 16 distinct u64 keys \ipso
+(5.5\,ns) beats LSD radix sort (20.8\,ns): its equal buckets put all copies of a splitter in
+one bucket that needs no further work, after a single distribution pass, while LSD radix sort
+still performs all its passes. Our test showed that without equal buckets \ipso does not
+terminate at all on this input.
+
+\section{Conclusion and limitations}
+\label{sec:conclusion}
+
+\textbf{Answer to the research question.} On one core, \ipso and pdqsort beat \stdsort on
+almost every input (by $3.7\times$ and $3.1\times$ on average), and the main reason is that
+they avoid branch mispredictions, not that they do less work. Radix sort beats \stdsort only on
+random-order keys ($2.6\times$) and beats the best comparison sorts only on random 32-bit keys
+and on real keys whose high bits are constant (up to $1.5\times$); on 64-bit keys, floating-point keys, duplicate-heavy inputs and above all
+presorted inputs, it loses, because its cost is dominated by cache misses and, for presorted
+inputs of power-of-two size, by cache-set conflicts between its bucket write pointers. If one
+algorithm must be chosen without knowing the input, our data favour \ipso for large arrays
+and pdqsort for small arrays and nearly sorted data.
+
+\textbf{Limitations.}
+\begin{itemize}
+\item \emph{Real instances.} Four SOSD key sets; two of them (\emph{books}, \emph{osm}) were
+  sampled from a $2^{25}$-key systematic subsample instead of the full file, which preserves the
+  distribution up to 1 part in $2^{25}$ but repeats keys slightly more often than the full data.
+\item \emph{Machine.} One virtual machine with 2 vCPUs. Hardware counters were not available,
+  so cache and branch numbers come from Cachegrind's simple simulated predictor and caches; they
+  explain trends, not exact cycle counts. A shared host adds noise (median relative IQR 12\%,
+  maximum 63\%), which our interleaved repetitions and paired tests reduce but do not remove.
+\item \emph{Scope.} Single-threaded, 4- and 8-byte keys only (no key--value pairs or strings),
+  one compiler, no SIMD sorters such as vqsort~\cite{blacher2022}. Our radix sorts have no write-combining buffers, which would narrow some gaps.
+\item \emph{Tuning.} Our training set was too small to reveal the alignment effect, so the
+  tuned LSD digit width was not the best on held-out data (\cref{sec:ablation}).
+\end{itemize}
+
+\subparagraph*{Author contributions.}
+Hend Refat Abdeen: LSD and MSD radix sorts, alignment experiment. Mohamed Walid Mohamed:
+benchmarking driver and timing protocol. Adel Abdelkarim Mohamed: instance generators and SOSD
+pipeline. Ahmed Ali Mahmoud Abdelgawad: statistics and plots. Merna Kamal Ali Mohamed: textbook
+quicksort, Cachegrind measurements. All authors wrote and reviewed the paper.
+
+\subparagraph*{AI usage.}
+We used Claude (Anthropic) to help write and debug code, run the experiments and draft the
+text. Every number comes from experiments run with our repository's code; AI-written code passed
+the same tests as our own before timing, and every reference was checked to exist.
