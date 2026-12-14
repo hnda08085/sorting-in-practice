@@ -1,0 +1,15 @@
+\begin{tabular}{lrrrl}
+\toprule
+variant (one change w.r.t.\ the full algorithm) & slowdown (geo.\ mean) & min & max & $p$ (Holm) \\
+\midrule
+LSD: no skipping of trivial passes & 1.02$\times$ & 0.79 & 1.74 & 1.0000 \\
+LSD: one histogram pass per digit & 1.25$\times$ & 0.82 & 1.78 & 0.0051 \\
+LSD: 8-bit digits & 0.98$\times$ & 0.51 & 1.41 & 1.0000 \\
+LSD: 16-bit digits & 0.75$\times$ & 0.34 & 1.19 & 0.0126 \\
+MSD: no skipping of trivial digits & 1.12$\times$ & 0.99 & 1.32 & $<10^{-4}$ \\
+MSD: no insertion-sort cut-off & 1.28$\times$ & 0.87 & 3.10 & 0.1322 \\
+Quicksort: middle element as pivot & 0.95$\times$ & 0.83 & 1.09 & 0.0015 \\
+Quicksort: no insertion-sort cut-off & 1.16$\times$ & 0.95 & 1.48 & $<10^{-4}$ \\
+pdqsort: branchy partitioning & 1.91$\times$ & 0.61 & 3.99 & 0.0029 \\
+\bottomrule
+\end{tabular}
