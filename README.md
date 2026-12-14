@@ -43,7 +43,7 @@ Ablation variants (one component changed at a time) are registered in `include/s
 ## Protocol
 
 * Training set for tuning (`scripts/run_tune.sh`): seed 1001, n = 2²², {uniform, zipf,
-  nearly_sorted} × {u32, u64}. Chosen values are written to `results/tuned.env` and used for all
+  nearly_sorted} × {u32, u64}. Chosen values are written to `results/tuned_params.sh` and used for all
   other (held-out) experiments, which use seed 42 and the SOSD inputs.
 * Each measurement: copy the input (not timed) and time only the sort call; one untimed warm-up
   per algorithm whose output is compared with `std::sort`; 5 timed repetitions in shuffled
@@ -96,4 +96,4 @@ Our code: MIT. Third-party code keeps its own licence (see `third_party/*/LICENS
 * SOSD: `fb` and `wiki` were used as full files; `books` and `osm` as a systematic subsample of
   2^25 keys made with `scripts/subsample_sosd.py` (MD5 of the full files verified before
   subsampling). The SOSD rows were appended with `scripts/run_sosd_only.sh` after the synthetic
-  runs; `./run_all.sh` with the full files in `data/` runs everything in one go.
+  runs; `bash run_all.sh` with the full files in `data/` runs everything in one go.
