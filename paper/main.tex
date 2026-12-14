@@ -1,0 +1,46 @@
+\documentclass[a4paper,USenglish,cleveref,autoref,thm-restate]{lipics-v2021}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xspace}
+
+\newcommand{\ipso}{IPS$^4$o\xspace}
+\newcommand{\stdsort}{\texttt{std::sort}\xspace}
+
+\bibliographystyle{plainurl}
+
+\title{Sorting in Practice: When Do Radix Sort, pdqsort and \texorpdfstring{IPS$^4$o}{IPS4o} Beat \texttt{std::sort}, and Why?}
+
+\titlerunning{Sorting in Practice}
+
+\author{Mohamed Walid Mohamed}{Faculty of Artificial Intelligence, KFS University, Egypt}{}{}{}
+\author{Adel Abdelkarim Mohamed}{Faculty of Artificial Intelligence, KFS University, Egypt}{}{}{}
+\author{Hend Refat Abdeen}{Faculty of Artificial Intelligence, KFS University, Egypt}{}{}{}
+\author{Ahmed Ali Mahmoud Abdelgawad}{Faculty of Artificial Intelligence, KFS University, Egypt}{}{}{}
+\author{Merna Kamal Ali Mohamed}{Faculty of Artificial Intelligence, KFS University, Egypt}{}{}{}
+
+\authorrunning{M. W. Mohamed, A. A. Mohamed, H. R. Abdeen, A. A. M. Abdelgawad, M. K. A. Mohamed}
+
+\Copyright{Mohamed Walid Mohamed, Adel Abdelkarim Mohamed, Hend Refat Abdeen, Ahmed Ali Mahmoud Abdelgawad, and Merna Kamal Ali Mohamed}
+
+\ccsdesc[500]{Theory of computation~Sorting and searching}
+\ccsdesc[300]{Theory of computation~Design and analysis of algorithms}
+
+\keywords{sorting, radix sort, quicksort, samplesort, branch prediction, cache, algorithm engineering}
+
+\supplement{Code, raw measurements and scripts: \url{https://github.com/hnda08085/sorting-in-practice}}
+
+\nolinenumbers
+\hideLIPIcs
+
+\begin{document}
+\maketitle
+
+\input{sections/abstract}
+\input{sections/body}
+
+\bibliography{refs}
+
+\appendix
+\input{sections/appendix}
+
+\end{document}

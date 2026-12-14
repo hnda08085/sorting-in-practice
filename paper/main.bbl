@@ -1,0 +1,176 @@
+\begin{thebibliography}{10}
+
+\bibitem{axtmann2017}
+Michael Axtmann, Sascha Witt, Daniel Ferizovic, and Peter Sanders.
+\newblock In-place parallel super scalar samplesort ({IPSSSSo}).
+\newblock In {\em 25th Annual European Symposium on Algorithms (ESA 2017)},
+  volume~87 of {\em LIPIcs}, pages 9:1--9:14, 2017.
+\newblock \href {https://doi.org/10.4230/LIPIcs.ESA.2017.9}
+  {\path{doi:10.4230/LIPIcs.ESA.2017.9}}.
+
+\bibitem{axtmann2022}
+Michael Axtmann, Sascha Witt, Daniel Ferizovic, and Peter Sanders.
+\newblock Engineering in-place (shared-memory) sorting algorithms.
+\newblock {\em ACM Transactions on Parallel Computing}, 9(1), 2022.
+\newblock Preprint arXiv:2009.13569.
+
+\bibitem{bentley1993}
+Jon~L. Bentley and M.~Douglas McIlroy.
+\newblock Engineering a sort function.
+\newblock {\em Software: Practice and Experience}, 23(11):1249--1265, 1993.
+\newblock \href {https://doi.org/10.1002/spe.4380231105}
+  {\path{doi:10.1002/spe.4380231105}}.
+
+\bibitem{blacher2022}
+Mark Blacher, Joachim Giesen, Peter Sanders, and Jan Wassenberg.
+\newblock Vectorized and performance-portable quicksort.
+\newblock {\em Software: Practice and Experience}, 2022.
+\newblock \href {https://doi.org/10.1002/spe.3142}
+  {\path{doi:10.1002/spe.3142}}.
+
+\bibitem{cho2015}
+Minsik Cho, Daniel Brand, Rajesh Bordawekar, Ulrich Finkler, Vincent
+  Kulandaisamy, and Ruchir Puri.
+\newblock {PARADIS}: An efficient parallel algorithm for in-place radix sort.
+\newblock {\em Proceedings of the VLDB Endowment}, 8(12), 2015.
+
+\bibitem{dolan2002}
+Elizabeth~D. Dolan and Jorge~J. Mor{\'e}.
+\newblock Benchmarking optimization software with performance profiles.
+\newblock {\em Mathematical Programming}, 91(2):201--213, 2002.
+\newblock \href {https://doi.org/10.1007/s101070100263}
+  {\path{doi:10.1007/s101070100263}}.
+
+\bibitem{edelkamp2019}
+Stefan Edelkamp and Armin Wei{\ss}.
+\newblock {BlockQuicksort}: Avoiding branch mispredictions in quicksort.
+\newblock {\em ACM Journal of Experimental Algorithmics}, 24(1), 2019.
+
+\bibitem{gray1994}
+Jim Gray, Prakash Sundaresan, Susanne Englert, Ken Baclawski, and Peter~J.
+  Weinberger.
+\newblock Quickly generating billion-record synthetic databases.
+\newblock In {\em Proc. ACM SIGMOD International Conference on Management of
+  Data}, 1994.
+
+\bibitem{hoare1962}
+C.~A.~R. Hoare.
+\newblock Quicksort.
+\newblock {\em The Computer Journal}, 5(1):10--16, 1962.
+\newblock \href {https://doi.org/10.1093/comjnl/5.1.10}
+  {\path{doi:10.1093/comjnl/5.1.10}}.
+
+\bibitem{holm1979}
+Sture Holm.
+\newblock A simple sequentially rejective multiple test procedure.
+\newblock {\em Scandinavian Journal of Statistics}, 6(2):65--70, 1979.
+
+\bibitem{kaligosi2006}
+Kanela Kaligosi and Peter Sanders.
+\newblock How branch mispredictions affect quicksort.
+\newblock In {\em Algorithms -- ESA 2006}, volume 4168 of {\em LNCS}, pages
+  780--791. Springer, 2006.
+\newblock \href {https://doi.org/10.1007/11841036_69}
+  {\path{doi:10.1007/11841036_69}}.
+
+\bibitem{kipf2019}
+Andreas Kipf, Ryan Marcus, Alexander van Renen, Mihail Stoian, Alfons Kemper,
+  Tim Kraska, and Thomas Neumann.
+\newblock {SOSD}: A benchmark for learned indexes.
+\newblock NeurIPS Workshop on Machine Learning for Systems; arXiv:1911.13014,
+  2019.
+
+\bibitem{knuth3}
+Donald~E. Knuth.
+\newblock {\em The Art of Computer Programming, Volume 3: Sorting and
+  Searching}.
+\newblock Addison-Wesley, 2nd edition, 1998.
+
+\bibitem{kristo2020}
+Ani Kristo, Kapil Vaidya, Ugur {\c{C}}etintemel, Sanchit Misra, and Tim Kraska.
+\newblock The case for a learned sorting algorithm.
+\newblock In {\em Proc. ACM SIGMOD International Conference on Management of
+  Data}, 2020.
+
+\bibitem{lamarca1999}
+Anthony LaMarca and Richard~E. Ladner.
+\newblock The influence of caches on the performance of sorting.
+\newblock {\em Journal of Algorithms}, 31(1):66--104, 1999.
+\newblock \href {https://doi.org/10.1006/jagm.1998.0985}
+  {\path{doi:10.1006/jagm.1998.0985}}.
+
+\bibitem{marcus2020}
+Ryan Marcus, Andreas Kipf, Alexander van Renen, Mihail Stoian, Sanchit Misra,
+  Alfons Kemper, Thomas Neumann, and Tim Kraska.
+\newblock Benchmarking learned indexes.
+\newblock {\em Proceedings of the VLDB Endowment}, 14(1):1--13, 2020.
+
+\bibitem{mcgeoch2012}
+Catherine~C. McGeoch.
+\newblock {\em A Guide to Experimental Algorithmics}.
+\newblock Cambridge University Press, 2012.
+
+\bibitem{mcilroy1993}
+Peter~M. McIlroy, Keith Bostic, and M.~Douglas McIlroy.
+\newblock Engineering radix sort.
+\newblock {\em Computing Systems}, 6(1):5--27, 1993.
+
+\bibitem{musser1997}
+David~R. Musser.
+\newblock Introspective sorting and selection algorithms.
+\newblock {\em Software: Practice and Experience}, 27(8):983--993, 1997.
+
+\bibitem{nethercote2007}
+Nicholas Nethercote and Julian Seward.
+\newblock Valgrind: A framework for heavyweight dynamic binary instrumentation.
+\newblock In {\em Proc. ACM SIGPLAN Conference on Programming Language Design
+  and Implementation (PLDI)}, pages 89--100, 2007.
+\newblock \href {https://doi.org/10.1145/1250734.1250746}
+  {\path{doi:10.1145/1250734.1250746}}.
+
+\bibitem{obeya2019}
+Omar Obeya, Endrias Kahssay, Edward Fan, and Julian Shun.
+\newblock Theoretically-efficient and practical parallel in-place radix
+  sorting.
+\newblock In {\em Proc. 31st ACM Symposium on Parallelism in Algorithms and
+  Architectures (SPAA)}, 2019.
+
+\bibitem{peters2021}
+Orson R.~L. Peters.
+\newblock Pattern-defeating quicksort.
+\newblock arXiv:2106.05123, 2021.
+
+\bibitem{polychroniou2014}
+Orestis Polychroniou and Kenneth~A. Ross.
+\newblock A comprehensive study of main-memory partitioning and its application
+  to large-scale comparison- and radix-sort.
+\newblock In {\em Proc. ACM SIGMOD International Conference on Management of
+  Data}, pages 755--766, 2014.
+\newblock \href {https://doi.org/10.1145/2588555.2610522}
+  {\path{doi:10.1145/2588555.2610522}}.
+
+\bibitem{rahman2001}
+Naila Rahman and Rajeev Raman.
+\newblock Adapting radix sort to the memory hierarchy.
+\newblock {\em ACM Journal of Experimental Algorithmics}, 6:7, 2001.
+
+\bibitem{sanders2004}
+Peter Sanders and Sebastian Winkel.
+\newblock Super scalar sample sort.
+\newblock In {\em Algorithms -- ESA 2004}, volume 3221 of {\em LNCS}, pages
+  784--796. Springer, 2004.
+
+\bibitem{sedgewick1978}
+Robert Sedgewick.
+\newblock Implementing quicksort programs.
+\newblock {\em Communications of the ACM}, 21(10):847--857, 1978.
+\newblock \href {https://doi.org/10.1145/359619.359631}
+  {\path{doi:10.1145/359619.359631}}.
+
+\bibitem{wilcoxon1945}
+Frank Wilcoxon.
+\newblock Individual comparisons by ranking methods.
+\newblock {\em Biometrics Bulletin}, 1(6):80--83, 1945.
+\newblock \href {https://doi.org/10.2307/3001968} {\path{doi:10.2307/3001968}}.
+
+\end{thebibliography}
