@@ -1,0 +1,13 @@
+\begin{tabular}{lrrrrr}
+\toprule
+algorithm & fitted exponent & \multicolumn{2}{c}{ns per key} & \multicolumn{2}{c}{ns per $n\log_2 n$} \\
+& ($n\ge 2^{14}$) & $n=2^{10}$ & $n=2^{24}$ & $n=2^{14}$ & $n=2^{24}$ \\
+\midrule
+std::sort & 1.088 & 37.0 & 85.1 & 3.64 & 3.55 \\
+pdqsort & 1.084 & 21.6 & 30.4 & 1.42 & 1.27 \\
+IPS$^4$o & 1.081 & 51.9 & 34.4 & 1.45 & 1.43 \\
+Quicksort$^\ast$ & 1.087 & 39.7 & 87.7 & 3.79 & 3.66 \\
+LSD radix$^\ast$ & 1.233 & 17.2 & 51.9 & 0.97 & 2.16 \\
+MSD radix$^\ast$ & 1.154 & 13.7 & 49.8 & 1.63 & 2.08 \\
+\bottomrule
+\end{tabular}

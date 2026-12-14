@@ -1,0 +1,16 @@
+\begin{tabular}{lrrrl}
+\toprule
+comparison ($A$ vs.\ $B$) & speed-up of $A$ & $A$ wins & $B$ wins & $p$ (Holm) \\
+\midrule
+LSD radix$^\ast$ vs.\ std::sort & 0.98$\times$ & 19 & 9 & 1.0000 (n.s.) \\
+LSD radix$^\ast$ vs.\ pdqsort & 0.31$\times$ & 8 & 20 & 0.0078 \\
+LSD radix$^\ast$ vs.\ IPS$^4$o & 0.27$\times$ & 6 & 22 & 0.0004 \\
+IPS$^4$o vs.\ pdqsort & 1.17$\times$ & 24 & 4 & 0.0625 (n.s.) \\
+IPS$^4$o vs.\ std::sort & 3.66$\times$ & 25 & 3 & $<10^{-4}$ \\
+pdqsort vs.\ std::sort & 3.13$\times$ & 27 & 1 & $<10^{-4}$ \\
+MSD radix$^\ast$ vs.\ IPS$^4$o & 0.30$\times$ & 0 & 28 & $<10^{-4}$ \\
+MSD radix$^\ast$ vs.\ std::sort & 1.08$\times$ & 17 & 11 & 0.0895 (n.s.) \\
+Quicksort$^\ast$ vs.\ std::sort & 0.98$\times$ & 8 & 20 & 0.0077 \\
+LSD radix$^\ast$ vs.\ MSD radix$^\ast$ & 0.90$\times$ & 18 & 10 & 1.0000 (n.s.) \\
+\bottomrule
+\end{tabular}

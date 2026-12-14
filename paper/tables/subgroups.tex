@@ -1,0 +1,13 @@
+\begin{tabular}{lrrrr}
+\toprule
+& \multicolumn{2}{c}{random order (19 inst.)} & \multicolumn{2}{c}{presorted (9 inst.)} \\
+comparison ($A$ vs.\ $B$) & speed-up of $A$ & $p$ & speed-up of $A$ & $p$ \\
+\midrule
+LSD radix$^\ast$ vs.\ std::sort & 2.55$\times$ & $<10^{-4}$ & 0.13$\times$ & 0.0039 \\
+LSD radix$^\ast$ vs.\ IPS$^4$o & 0.74$\times$ & 0.0258 & 0.03$\times$ & 0.0039 \\
+LSD radix$^\ast$ vs.\ pdqsort & 0.84$\times$ & 0.3124 & 0.04$\times$ & 0.0039 \\
+IPS$^4$o vs.\ pdqsort & 1.14$\times$ & 0.0005 & 1.22$\times$ & 0.9102 \\
+MSD radix$^\ast$ vs.\ std::sort & 1.45$\times$ & $<10^{-4}$ & 0.58$\times$ & 0.0078 \\
+Quicksort$^\ast$ vs.\ std::sort & 0.91$\times$ & $<10^{-4}$ & 1.14$\times$ & 0.0391 \\
+\bottomrule
+\end{tabular}
